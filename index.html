@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tri Coach — Mehdi's Training Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg:#f5f4f0;--surface:#ffffff;--surface2:#eeece8;--surface3:#e4e2dc;
+  --border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.13);
+  --text:#111110;--text2:#6b6b67;--text3:#a8a8a3;
+  --run:#16a34a;--swim:#0284c7;--ride:#ea580c;--ultra:#db2777;
+  --accent:#7c3aed;--red:#dc2626;--amber:#d97706;--green:#16a34a;
+  --r:10px;--r-lg:16px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6}
+h1,h2,h3{font-family:'Syne',sans-serif}
+.shell{display:flex;min-height:100vh}
+.sidebar{width:220px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;overflow-y:auto}
+.sidebar-logo{padding:1.5rem 1.5rem 1rem;border-bottom:1px solid var(--border)}
+.logo-mark{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.5px;color:var(--text)}
+.logo-sub{font-size:11px;color:var(--text2);margin-top:2px;font-family:'DM Mono',monospace;letter-spacing:0.05em}
+.nav-group{padding:1rem 0.75rem;flex:1}
+.nav-label{font-size:10px;font-family:'DM Mono',monospace;letter-spacing:0.1em;color:var(--text3);padding:0 0.75rem;margin-bottom:6px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r);cursor:pointer;color:var(--text2);font-size:13.5px;font-weight:400;transition:all 0.15s;margin-bottom:2px;border:none;background:transparent;width:100%;text-align:left}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--surface3);color:var(--text);font-weight:500}
+.nav-item .icon{width:16px;height:16px;opacity:0.5;flex-shrink:0}
+.nav-item.active .icon{opacity:1}
+.nav-divider{height:1px;background:var(--border);margin:10px 12px}
+.sidebar-footer{padding:1rem 1.5rem;border-top:1px solid var(--border);font-size:11px;color:var(--text3);font-family:'DM Mono',monospace}
+.main{margin-left:220px;flex:1;min-height:100vh;padding:2rem 2.5rem;max-width:calc(100vw - 220px)}
+.page{display:none}.page.active{display:block}
+.page-header{margin-bottom:2rem}
+.page-title{font-family:'Syne',sans-serif;font-weight:700;font-size:26px;letter-spacing:-0.5px;color:var(--text)}
+.page-sub{font-size:13px;color:var(--text2);margin-top:4px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.25rem 1.5rem;margin-bottom:1rem}
+.card-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:1.25rem}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.5rem}
+.metric-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.25rem;position:relative;overflow:hidden}
+.metric-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.metric-card.run::before{background:var(--run)}.metric-card.swim::before{background:var(--swim)}
+.metric-card.ride::before{background:var(--ride)}.metric-card.next::before{background:var(--accent)}
+.metric-label{font-size:11px;color:var(--text2);margin-bottom:6px;font-family:'DM Mono',monospace}
+.metric-value{font-family:'Syne',sans-serif;font-size:28px;font-weight:700;color:var(--text);letter-spacing:-1px}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:4px}
+.legend{display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.race-grid{display:grid;gap:10px}
+.race-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-lg);padding:1rem 1.25rem;display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:start;transition:border-color 0.15s}
+.race-item:hover{border-color:var(--border2)}
+.race-name{font-family:'Syne',sans-serif;font-weight:600;font-size:15px;color:var(--text)}
+.race-meta{font-size:12px;color:var(--text2);margin-top:3px}
+.race-badge{font-size:10px;font-family:'DM Mono',monospace;padding:3px 9px;border-radius:20px;display:inline-block;margin-top:7px;letter-spacing:0.05em}
+.b-tri{background:rgba(2,132,199,0.12);color:#0369a1;border:1px solid rgba(2,132,199,0.2)}
+.b-run{background:rgba(22,163,74,0.12);color:#15803d;border:1px solid rgba(22,163,74,0.2)}
+.b-ultra{background:rgba(219,39,119,0.12);color:#be185d;border:1px solid rgba(219,39,119,0.2)}
+.b-full{background:rgba(124,58,237,0.12);color:#6d28d9;border:1px solid rgba(124,58,237,0.2)}
+.b-swim{background:rgba(2,132,199,0.1);color:#0369a1;border:1px solid rgba(2,132,199,0.15)}
+.b-ride{background:rgba(234,88,12,0.1);color:#c2410c;border:1px solid rgba(234,88,12,0.15)}
+.countdown-big{font-family:'Syne',sans-serif;font-weight:800;font-size:32px;color:var(--text);text-align:right;letter-spacing:-1px}
+.countdown-label{font-size:10px;color:var(--text3);text-align:right;font-family:'DM Mono',monospace}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row1{margin-bottom:12px}
+.field label{font-size:11px;color:var(--text2);display:block;margin-bottom:6px;font-family:'DM Mono',monospace;letter-spacing:0.04em}
+.field input,.field select,.field textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;transition:border-color 0.15s;outline:none;appearance:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.field select{cursor:pointer}.field textarea{resize:vertical;min-height:72px}
+option{background:#ffffff;color:#111110}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{font-size:12.5px;padding:8px 16px;border-radius:var(--r);cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--text2);font-family:'DM Sans',sans-serif;font-weight:500;transition:all 0.15s;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover{background:var(--surface2);color:var(--text)}
+.btn-primary{background:var(--accent);color:#ffffff;border-color:var(--accent)}
+.btn-primary:hover{background:#6d28d9;border-color:#6d28d9;color:#ffffff}
+.btn-green{background:var(--run);color:#ffffff;border-color:var(--run)}
+.btn-green:hover{background:#15803d;border-color:#15803d}
+.btn-danger{color:var(--red);border-color:rgba(220,38,38,0.2)}
+.btn-danger:hover{background:rgba(220,38,38,0.06)}
+.btn-sm{font-size:11px;padding:5px 11px}
+.plan-table-wrap{overflow-x:auto}
+.plan-table{width:100%;border-collapse:collapse;font-size:12px}
+.plan-table th{text-align:left;padding:8px 10px;color:var(--text3);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.06em;font-weight:400;border-bottom:1px solid var(--border)}
+.plan-table td{padding:8px 10px;border-bottom:1px solid var(--border);color:var(--text)}
+.plan-table tr:hover td{background:var(--surface2)}
+.phase-tag{font-size:10px;font-family:'DM Mono',monospace;padding:2px 8px;border-radius:20px;letter-spacing:0.04em}
+.ph-base{background:rgba(2,132,199,0.1);color:#0369a1}
+.ph-build{background:rgba(234,88,12,0.1);color:#c2410c}
+.ph-peak{background:rgba(124,58,237,0.12);color:#6d28d9}
+.ph-taper{background:rgba(22,163,74,0.1);color:#15803d}
+.ph-race{background:rgba(220,38,38,0.1);color:#b91c1c}
+.ph-recovery{background:var(--surface2);color:var(--text2)}
+.week-sched{display:grid;grid-template-columns:80px repeat(7,1fr);gap:4px;margin-bottom:6px;align-items:stretch}
+.day-hdr{font-size:10px;color:var(--text3);text-align:center;padding:4px 2px;font-family:'DM Mono',monospace}
+.wk-lbl{font-size:11px;color:var(--text2);font-weight:500;padding-top:6px}
+.day-cell{border-radius:6px;padding:6px 7px;font-size:10px;min-height:44px;line-height:1.4;cursor:pointer;transition:opacity 0.15s}
+.day-cell:hover{opacity:0.8}
+.dc-rest{background:var(--surface2);color:var(--text3)}
+.dc-run{background:rgba(22,163,74,0.1);color:#15803d;border:1px solid rgba(22,163,74,0.2)}
+.dc-swim{background:rgba(2,132,199,0.1);color:#0369a1;border:1px solid rgba(2,132,199,0.2)}
+.dc-ride{background:rgba(234,88,12,0.1);color:#c2410c;border:1px solid rgba(234,88,12,0.2)}
+.dc-brick{background:rgba(124,58,237,0.1);color:#6d28d9;border:1px solid rgba(124,58,237,0.2)}
+.dc-race{background:rgba(220,38,38,0.1);color:#b91c1c;border:1px solid rgba(220,38,38,0.2);font-weight:600}
+.dc-ultra{background:rgba(219,39,119,0.1);color:#be185d;border:1px solid rgba(219,39,119,0.2)}
+.prog-row{display:grid;grid-template-columns:90px 1fr 55px 90px;gap:10px;align-items:center;margin-bottom:12px}
+.prog-track{background:var(--surface2);border-radius:4px;height:8px;overflow:hidden}
+.prog-bar{height:100%;border-radius:4px;transition:width 0.5s}
+.status-pill{font-size:10px;font-family:'DM Mono',monospace;padding:2px 8px;border-radius:20px}
+.sp-green{background:rgba(22,163,74,0.1);color:#15803d}
+.sp-amber{background:rgba(217,119,6,0.1);color:#b45309}
+.sp-red{background:rgba(220,38,38,0.1);color:#b91c1c}
+.alert{padding:10px 14px;border-radius:var(--r);font-size:13px;margin-bottom:1rem;border-left:3px solid}
+.alert-ok{background:rgba(22,163,74,0.08);border-color:#16a34a;color:#15803d}
+.alert-warn{background:rgba(217,119,6,0.08);border-color:#d97706;color:#b45309}
+.alert-info{background:rgba(124,58,237,0.08);border-color:#7c3aed;color:#6d28d9}
+.upload-zone{border:1px dashed var(--border2);border-radius:var(--r-lg);padding:2rem;text-align:center;cursor:pointer;transition:all 0.15s;margin-bottom:1rem}
+.upload-zone:hover{background:var(--surface2);border-color:var(--accent)}
+.deploy-option{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.25rem;margin-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:center}
+.deploy-name{font-weight:600;font-size:14px;color:var(--text);font-family:'Syne',sans-serif}
+.deploy-desc{font-size:12px;color:var(--text2);margin-top:4px;line-height:1.5}
+.deploy-tag{font-size:10px;font-family:'DM Mono',monospace;color:var(--text3);margin-top:6px}
+.log-table{width:100%;border-collapse:collapse;font-size:12px}
+.log-table th{text-align:left;padding:6px 10px;color:var(--text3);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.06em;font-weight:400;border-bottom:1px solid var(--border)}
+.log-table td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text)}
+.log-table tr:hover td{background:var(--surface2)}
+/* Session modal */
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:200;overflow-y:auto;padding:2rem}
+.modal-overlay.open{display:flex;align-items:flex-start;justify-content:center}
+.modal{background:var(--surface);border-radius:var(--r-lg);border:1px solid var(--border);padding:1.75rem;max-width:600px;width:100%;position:relative;margin:auto}
+.modal-close{position:absolute;top:1rem;right:1rem;background:none;border:none;cursor:pointer;font-size:18px;color:var(--text2);line-height:1}
+.modal-title{font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:var(--text);margin-bottom:4px}
+.modal-sub{font-size:12px;color:var(--text2);margin-bottom:1.25rem;font-family:'DM Mono',monospace}
+.session-block{margin-bottom:1rem}
+.session-block-title{font-size:11px;font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:8px}
+.session-detail{background:var(--surface2);border-radius:var(--r);padding:10px 14px;font-size:13px;color:var(--text);line-height:1.7}
+.session-detail strong{color:var(--text);font-weight:500}
+.nutr-row{display:grid;grid-template-columns:80px 1fr;gap:8px;align-items:start;margin-bottom:6px;font-size:12px}
+.nutr-time{font-family:'DM Mono',monospace;color:var(--text3);padding-top:1px}
+.nutr-detail{color:var(--text2)}
+.hr-badge{display:inline-block;font-size:10px;font-family:'DM Mono',monospace;padding:2px 7px;border-radius:10px;margin-left:6px}
+.hr-z1{background:rgba(22,163,74,0.12);color:#15803d}
+.hr-z2{background:rgba(2,132,199,0.12);color:#0369a1}
+.hr-z3{background:rgba(234,88,12,0.12);color:#c2410c}
+.hr-z4{background:rgba(219,39,119,0.12);color:#be185d}
+.hr-z5{background:rgba(220,38,38,0.12);color:#b91c1c}
+.race-checkbox{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);margin-bottom:6px;cursor:pointer;transition:border-color 0.15s}
+.race-checkbox:hover{border-color:var(--border2)}
+.race-checkbox.selected{border-color:var(--accent);background:rgba(124,58,237,0.04)}
+.race-checkbox input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--accent)}
+.race-check-name{font-size:13px;color:var(--text);flex:1}
+.race-check-meta{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace}
+@media(max-width:900px){.sidebar{width:180px}.main{margin-left:180px;padding:1.5rem;max-width:calc(100vw - 180px)}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.sidebar{display:none}.main{margin-left:0;max-width:100vw;padding:1rem}.metrics{grid-template-columns:repeat(2,1fr)}.form-row,.form-row3{grid-template-columns:1fr}.week-sched{grid-template-columns:60px repeat(7,1fr)}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">TriCoach</div>
+      <div class="logo-sub">MEHDI · 2026</div>
+    </div>
+    <nav class="nav-group">
+      <div class="nav-label">Overview</div>
+      <button class="nav-item active" onclick="nav('dashboard',this)">
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>Dashboard
+      </button>
+      <div class="nav-divider"></div>
+      <div class="nav-label">Training</div>
+      <button class="nav-item" onclick="nav('races',this)">
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1l1.8 3.6L14 5.4l-3 2.9.7 4.1L8 10.4l-3.7 2 .7-4.1-3-2.9 4.2-.8z"/></svg>Races
+      </button>
+      <button class="nav-item" onclick="nav('plan',this)">
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="3" width="14" height="2" rx="1"/><rect x="1" y="7" width="10" height="2" rx="1"/><rect x="1" y="11" width="12" height="2" rx="1"/></svg>Training plan
+      </button>
+      <button class="nav-item" onclick="nav('progress',this)">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 13L5 7l3 3 3-5 3 4"/></svg>Progress
+      </button>
+      <button class="nav-item" onclick="nav('log',this)">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1" width="12" height="14" rx="2"/><path d="M5 5h6M5 8h6M5 11h4"/></svg>Log week
+      </button>
+      <div class="nav-divider"></div>
+      <div class="nav-label">Setup</div>
+      <button class="nav-item" onclick="nav('deploy',this)">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1v10M4 7l4 4 4-4M2 13h12"/></svg>Deploy
+      </button>
+    </nav>
+    <div class="sidebar-footer">v3.0 · Built with Claude</div>
+  </aside>
+
+  <main class="main">
+    <div id="page-dashboard" class="page active">
+      <div class="page-header"><div class="page-title">Dashboard</div><div class="page-sub">Your training at a glance — last 12 months from Strava</div></div>
+      <div class="metrics">
+        <div class="metric-card run"><div class="metric-label">Run — 12 months</div><div class="metric-value" id="dash-run-total">—</div><div class="metric-sub">peak: 210km · Sep 25</div></div>
+        <div class="metric-card swim"><div class="metric-label">Swim — 12 months</div><div class="metric-value" id="dash-swim-total">—</div><div class="metric-sub">returning after knee layoff</div></div>
+        <div class="metric-card ride"><div class="metric-label">Ride — 12 months</div><div class="metric-value" id="dash-ride-total">—</div><div class="metric-sub">inc. daily Surry Hills commute</div></div>
+        <div class="metric-card next"><div class="metric-label">Next race</div><div class="metric-value" id="dash-next-days">—</div><div class="metric-sub" id="dash-next-name">Add a race</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Monthly volume — last 12 months</div>
+        <div class="legend">
+          <div class="leg"><div class="leg-dot" style="background:var(--run)"></div>Run (km)</div>
+          <div class="leg"><div class="leg-dot" style="background:var(--swim)"></div>Swim (x100m)</div>
+          <div class="leg"><div class="leg-dot" style="background:var(--ride)"></div>Ride (km)</div>
+        </div>
+        <div style="position:relative;height:220px"><canvas id="volChart" role="img" aria-label="Monthly training volume">Volume data.</canvas></div>
+      </div>
+      <div class="card"><div class="card-title">Upcoming races</div><div class="race-grid" id="dash-races"></div></div>
+    </div>
+
+    <div id="page-races" class="page">
+      <div class="page-header"><div class="page-title">Races</div><div class="page-sub">Add swim, ride, run, ultra and triathlon events — mix and match for your calendar</div></div>
+      <div class="card">
+        <div class="card-title">Add a race or event</div>
+        <div class="form-row">
+          <div class="field"><label>Event name</label><input id="rn" placeholder="e.g. Bondi to Manly, Port Mac Ironman"></div>
+          <div class="field"><label>Date</label><input type="date" id="rd"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Event type</label>
+            <select id="rt" onchange="toggleTimeRow()">
+              <optgroup label="Triathlon">
+                <option value="sprint">Sprint triathlon</option>
+                <option value="olympic">Olympic triathlon</option>
+                <option value="70.3">70.3 / Half iron</option>
+                <option value="full">Full Ironman</option>
+              </optgroup>
+              <optgroup label="Running">
+                <option value="5k">5km</option>
+                <option value="10k">10km</option>
+                <option value="half-marathon">Half marathon</option>
+                <option value="marathon">Marathon</option>
+                <option value="bondi-manly">Bondi to Manly (30km ultra)</option>
+                <option value="ultra-50">Ultra 50km</option>
+                <option value="ultra-100">Ultra 100km</option>
+                <option value="custom-ultra">Custom ultra run</option>
+              </optgroup>
+              <optgroup label="Swimming">
+                <option value="swim-1k">Open water swim 1km</option>
+                <option value="swim-2k">Open water swim 2km</option>
+                <option value="swim-cole">Cole Classic (2km ocean)</option>
+                <option value="swim-bondi-watson">Bondi to Watson's Bay</option>
+                <option value="swim-custom">Custom swim event</option>
+              </optgroup>
+              <optgroup label="Cycling">
+                <option value="ride-gran-fondo">Gran fondo / sportive</option>
+                <option value="ride-around-bay">Around the Bay</option>
+                <option value="ride-peaks">Peaks Challenge</option>
+                <option value="ride-custom">Custom ride event</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="field"><label>Goal</label>
+            <select id="rg" onchange="toggleTimeRow()">
+              <option value="finish">Finish / complete</option>
+              <option value="time">Target finish time</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row" id="r-time-row" style="display:none">
+          <div class="field"><label>Target time (hh:mm:ss)</label><input id="rtm" placeholder="e.g. 5:30:00"></div>
+          <div class="field"><label>Priority</label>
+            <select id="rp">
+              <option value="A">A race — peak for this</option>
+              <option value="B">B race — solid effort</option>
+              <option value="C">C race — training race</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row1 field"><label>Notes</label><textarea id="rnotes" placeholder="Course details, travel, injury considerations..."></textarea></div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addRace()">Add event</button></div>
+      </div>
+      <div id="race-list"></div>
+    </div>
+
+    <div id="page-plan" class="page">
+      <div class="page-header"><div class="page-title">Training plan</div><div class="page-sub">Select one or more races — click a day cell to see full session detail with nutrition</div></div>
+      <div class="card">
+        <div class="card-title">Select races to plan for</div>
+        <div id="plan-race-checkboxes"></div>
+        <div class="form-row" id="multi-race-strategy-row" style="display:none;margin-top:12px">
+          <div class="field"><label>Multi-race strategy</label>
+            <select id="multi-strategy">
+              <option value="merged">1 — One merged plan peaking for both</option>
+              <option value="separate">2 — Separate plans side by side</option>
+              <option value="primary">3 — Primary race full plan, secondary as training race</option>
+            </select>
+          </div>
+          <div class="field"><label>Primary race (for strategy 3)</label>
+            <select id="primary-race-sel"></select>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top:12px">
+          <div class="field"><label>Weeks available</label><input type="number" id="pw" value="18" min="4" max="52"></div>
+          <div class="field"><label>Sessions per week</label>
+            <select id="pss"><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Run fitness</label>
+            <select id="prf">
+              <option value="1">Base — up to 10km/wk</option>
+              <option value="2" selected>Moderate — 10-30km/wk</option>
+              <option value="3">Solid — 30-60km/wk</option>
+              <option value="4">High — 60km+/wk</option>
+            </select>
+          </div>
+          <div class="field"><label>Swim fitness</label>
+            <select id="psf">
+              <option value="1">Base — up to 1km</option>
+              <option value="2" selected>Moderate — 1-2km sessions</option>
+              <option value="3">Solid — 2-3km sessions</option>
+              <option value="4">High — 3km+</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Bike fitness</label>
+            <select id="pbf">
+              <option value="1">Base</option>
+              <option value="2">Moderate</option>
+              <option value="3" selected>Solid — commuting daily</option>
+              <option value="4">High</option>
+            </select>
+          </div>
+          <div class="field"><label>Body weight (kg) for nutrition</label>
+            <input type="number" id="p-bw" value="75" min="40" max="120">
+          </div>
+        </div>
+        <div class="form-row1 field">
+          <label>Health / injury notes</label>
+          <input id="pinj" value="Right knee — lateral meniscus tear. Conservative run load. No sudden volume spikes.">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="genPlan()">Generate plan</button>
+          <button class="btn" onclick="exportPDF()">Export PDF</button>
+        </div>
+      </div>
+      <div id="plan-out"></div>
+    </div>
+
+    <div id="page-progress" class="page">
+      <div class="page-header"><div class="page-title">Progress</div><div class="page-sub">Volume compliance and performance vs your training plan</div></div>
+      <div id="progress-content"></div>
+    </div>
+
+    <div id="page-log" class="page">
+      <div class="page-header"><div class="page-title">Log week</div><div class="page-sub">Record your weekly training — or upload a fresh Strava CSV</div></div>
+      <div class="card">
+        <div class="card-title">This week's training</div>
+        <div class="form-row">
+          <div class="field"><label>Week starting (Monday)</label><input type="date" id="lw"></div>
+          <div class="field"><label>Overall feel</label>
+            <select id="lrpe">
+              <option value="easy">Easy — felt fresh</option>
+              <option value="moderate" selected>Moderate — solid work</option>
+              <option value="hard">Hard — pushed it</option>
+              <option value="very-hard">Very hard — cooked</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row3">
+          <div class="field"><label>Run total (km)</label><input type="number" id="lr" placeholder="0" step="0.1"></div>
+          <div class="field"><label>Run sessions</label><input type="number" id="lrs" placeholder="0" min="0" max="7"></div>
+          <div class="field"><label>Longest run (km)</label><input type="number" id="lrl" placeholder="0" step="0.1"></div>
+        </div>
+        <div class="form-row3">
+          <div class="field"><label>Swim total (m)</label><input type="number" id="ls" placeholder="0" step="50"></div>
+          <div class="field"><label>Swim sessions</label><input type="number" id="lss" placeholder="0" min="0" max="7"></div>
+          <div class="field"><label>Longest swim (m)</label><input type="number" id="lsl" placeholder="0" step="50"></div>
+        </div>
+        <div class="form-row3">
+          <div class="field"><label>Ride total (km)</label><input type="number" id="lb" placeholder="0" step="0.1"></div>
+          <div class="field"><label>Ride sessions</label><input type="number" id="lbs" placeholder="0" min="0" max="7"></div>
+          <div class="field"><label>Longest ride (km)</label><input type="number" id="lbl" placeholder="0" step="0.1"></div>
+        </div>
+        <div class="form-row1 field"><label>Notes</label><textarea id="lnotes" placeholder="Knee, energy, key sessions..."></textarea></div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="logWeek()">Save week</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Upload Strava CSV</div>
+        <div class="upload-zone" onclick="document.getElementById('csvup').click()">
+          <div style="font-size:14px;color:var(--text2)">Click to upload activities.csv</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:4px">From your Strava export zip</div>
+        </div>
+        <input type="file" id="csvup" accept=".csv" style="display:none" onchange="handleCSV(event)">
+        <div id="csv-fb"></div>
+      </div>
+      <div class="card"><div class="card-title">Logged weeks</div><div id="log-history"></div></div>
+    </div>
+
+    <div id="page-deploy" class="page">
+      <div class="page-header"><div class="page-title">Deploy</div><div class="page-sub">Host this dashboard so you can access it from any device</div></div>
+      <div class="card">
+        <div class="card-title">Hosting options</div>
+        <div class="deploy-option">
+          <div><div class="deploy-name">Netlify Drop — recommended</div><div class="deploy-desc">Drag and drop this file to netlify.com/drop. Live in 60 seconds.</div><div class="deploy-tag">Free · 2 min · yourapp.netlify.app</div></div>
+          <a href="https://app.netlify.com/drop" target="_blank" class="btn btn-primary btn-sm">Open Netlify</a>
+        </div>
+        <div class="deploy-option">
+          <div><div class="deploy-name">GitHub Pages</div><div class="deploy-desc">Upload as index.html, enable Pages in repo Settings. Version-controlled.</div><div class="deploy-tag">Free · 10 min · yourusername.github.io/tri-coach</div></div>
+          <a href="https://github.com/new" target="_blank" class="btn btn-sm">New repo</a>
+        </div>
+        <div class="deploy-option">
+          <div><div class="deploy-name">Vercel + Supabase</div><div class="deploy-desc">Real database for cross-device sync. Data follows you to every device.</div><div class="deploy-tag">Free tier · 20 min · true cross-device sync</div></div>
+          <a href="https://vercel.com" target="_blank" class="btn btn-sm">Vercel</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Data and storage</div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.7">Your races, plan and logs are stored in this browser's localStorage. Export below to back up or transfer.</div>
+        <div class="btn-row">
+          <button class="btn" onclick="exportData()">Export data (JSON)</button>
+          <button class="btn btn-danger" onclick="clearData()">Clear all data</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Session detail modal -->
+<div class="modal-overlay" id="sessionModal" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModalDirect()">x</button>
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+const SK='tri_coach_v3';
+const HIST=[
+  {m:'2024-04',r:5,s:11500,b:111.6},{m:'2024-05',r:37.4,s:20250,b:72.1},
+  {m:'2024-06',r:29.2,s:11750,b:82.4},{m:'2024-07',r:49.9,s:13000,b:150.4},
+  {m:'2024-08',r:62.6,s:9100,b:167.8},{m:'2024-09',r:31.6,s:12600,b:154.7},
+  {m:'2024-10',r:70.7,s:11200,b:270.5},{m:'2024-11',r:30.9,s:7100,b:237},
+  {m:'2024-12',r:13.1,s:4150,b:43},{m:'2025-01',r:10.6,s:3250,b:4.6},
+  {m:'2025-02',r:70.5,s:12800,b:212.1},{m:'2025-03',r:51.9,s:1050,b:40.3},
+  {m:'2025-04',r:87.1,s:16081,b:235.4},{m:'2025-05',r:117,s:8250,b:246.4},
+  {m:'2025-06',r:68.5,s:8700,b:86.6},{m:'2025-07',r:85.9,s:8119,b:143.5},
+  {m:'2025-08',r:113.3,s:5300,b:265.5},{m:'2025-09',r:210,s:8950,b:219.5},
+  {m:'2025-10',r:148.6,s:8509,b:314.1},{m:'2025-11',r:87.3,s:7550,b:528.3},
+  {m:'2025-12',r:52.7,s:1050,b:51.9},{m:'2026-01',r:21.5,s:0,b:20.4},
+  {m:'2026-02',r:30.3,s:2300,b:161.2},{m:'2026-03',r:16.6,s:2250,b:221.1},
+  {m:'2026-04',r:99,s:5300,b:195.4}
+];
+const RACE_TYPES={
+  'sprint':'Sprint tri','olympic':'Olympic tri','70.3':'70.3 Half iron','full':'Full Ironman',
+  '5k':'5km run','10k':'10km run','half-marathon':'Half marathon','marathon':'Marathon',
+  'bondi-manly':'Bondi to Manly 30km','ultra-50':'Ultra 50km','ultra-100':'Ultra 100km','custom-ultra':'Custom ultra',
+  'swim-1k':'Open water 1km','swim-2k':'Open water 2km','swim-cole':'Cole Classic 2km',
+  'swim-bondi-watson':"Bondi to Watson's Bay",'swim-custom':'Custom swim',
+  'ride-gran-fondo':'Gran fondo','ride-around-bay':'Around the Bay','ride-peaks':'Peaks Challenge','ride-custom':'Custom ride'
+};
+const RACE_BADGE={
+  'sprint':'b-tri','olympic':'b-tri','70.3':'b-tri','full':'b-full',
+  '5k':'b-run','10k':'b-run','half-marathon':'b-run','marathon':'b-run',
+  'bondi-manly':'b-ultra','ultra-50':'b-ultra','ultra-100':'b-ultra','custom-ultra':'b-ultra',
+  'swim-1k':'b-swim','swim-2k':'b-swim','swim-cole':'b-swim','swim-bondi-watson':'b-swim','swim-custom':'b-swim',
+  'ride-gran-fondo':'b-ride','ride-around-bay':'b-ride','ride-peaks':'b-ride','ride-custom':'b-ride'
+};
+const IS_SWIM_EVENT=t=>t.startsWith('swim-');
+const IS_RIDE_EVENT=t=>t.startsWith('ride-');
+const IS_ULTRA=t=>['bondi-manly','ultra-50','ultra-100','custom-ultra'].includes(t);
+const IS_TRI=t=>['sprint','olympic','70.3','full'].includes(t);
+
+function loadST(){try{return JSON.parse(localStorage.getItem(SK))||defST();}catch(e){return defST();}}
+function defST(){return{races:[{id:1,name:'TCS Sydney Marathon',date:'2026-08-30',type:'marathon',goal:'finish',targetTime:'',priority:'A',notes:'Year-defining goal.'},{id:2,name:'NYC Marathon',date:'2027-11-07',type:'marathon',goal:'time',targetTime:'4:00:00',priority:'A',notes:'Via NYRR 9+1 pathway.'}],logs:[],plan:null,planRaceIds:[],multiStrategy:'merged',bw:75};}
+function saveST(){try{localStorage.setItem(SK,JSON.stringify(ST));}catch(e){}}
+let ST=loadST(),volChart=null,currentPlan=null;
+
+function rnd(v,dp=1){return Math.round(v*Math.pow(10,dp))/Math.pow(10,dp);}
+function daysTo(d){const a=new Date(d),n=new Date();n.setHours(0,0,0,0);a.setHours(0,0,0,0);return Math.round((a-n)/864e5);}
+function fmtD(d){return new Date(d).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});}
+function badge(type){return '<span class="race-badge '+(RACE_BADGE[type]||'b-run')+'">'+(RACE_TYPES[type]||type)+'</span>';}
+function pct(a,b){return b>0?Math.round(a/b*100):100;}
+function statusClass(p){return p>=90?'sp-green':p>=70?'sp-amber':'sp-red';}
+function statusText(p){return p>=90?'on track':p>=70?'slight behind':'behind';}
+
+function nav(page,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if(btn)btn.classList.add('active');
+  if(page==='dashboard')renderDashboard();
+  if(page==='races')renderRaces();
+  if(page==='plan')renderPlanSetup();
+  if(page==='progress')renderProgress();
+  if(page==='log')renderLog();
+}
+
+function renderDashboard(){
+  const last12=HIST.slice(-12);
+  const tR=last12.reduce((a,m)=>a+m.r,0),tS=last12.reduce((a,m)=>a+m.s,0),tB=last12.reduce((a,m)=>a+m.b,0);
+  document.getElementById('dash-run-total').textContent=Math.round(tR)+'km';
+  document.getElementById('dash-swim-total').textContent=rnd(tS/1000)+'km';
+  document.getElementById('dash-ride-total').textContent=Math.round(tB)+'km';
+  const nx=ST.races.filter(r=>daysTo(r.date)>0).sort((a,b)=>new Date(a.date)-new Date(b.date))[0];
+  document.getElementById('dash-next-days').textContent=nx?daysTo(nx.date)+'d':'--';
+  document.getElementById('dash-next-name').textContent=nx?nx.name:'Add a race';
+  const labels=last12.map(m=>{const[y,mo]=m.m.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+"'"+y.slice(2);});
+  if(volChart)volChart.destroy();
+  volChart=new Chart(document.getElementById('volChart'),{type:'bar',data:{labels,datasets:[
+    {label:'Run (km)',data:last12.map(m=>m.r),backgroundColor:'rgba(22,163,74,0.65)',borderRadius:4,borderSkipped:false},
+    {label:'Swim (x100m)',data:last12.map(m=>Math.round(m.s/100)),backgroundColor:'rgba(2,132,199,0.65)',borderRadius:4,borderSkipped:false},
+    {label:'Ride (km)',data:last12.map(m=>m.b),backgroundColor:'rgba(234,88,12,0.65)',borderRadius:4,borderSkipped:false},
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+Math.round(c.raw)},backgroundColor:'#ffffff',titleColor:'#111110',bodyColor:'#6b6b67',borderColor:'rgba(0,0,0,0.1)',borderWidth:1}},
+    scales:{x:{ticks:{color:'#a8a8a3',font:{size:10},maxRotation:45,autoSkip:false},grid:{display:false},border:{color:'rgba(0,0,0,0.07)'}},y:{ticks:{color:'#a8a8a3',font:{size:10}},grid:{color:'rgba(0,0,0,0.05)'},border:{color:'rgba(0,0,0,0.07)'}}}}});
+  const upcoming=ST.races.filter(r=>daysTo(r.date)>-1).sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(0,5);
+  document.getElementById('dash-races').innerHTML=upcoming.length?upcoming.map(r=>'<div class="race-item"><div><div class="race-name">'+r.name+'</div><div class="race-meta">'+fmtD(r.date)+' &middot; '+r.priority+' race</div>'+badge(r.type)+'</div><div><div class="countdown-big">'+Math.max(0,daysTo(r.date))+'</div><div class="countdown-label">days</div></div></div>').join(''):'<div style="color:var(--text3);font-size:13px">No races yet.</div>';
+}
+
+function toggleTimeRow(){
+  const g=document.getElementById('rg');
+  if(g)document.getElementById('r-time-row').style.display=g.value==='time'?'grid':'none';
+}
+function addRace(){
+  const name=document.getElementById('rn').value.trim(),date=document.getElementById('rd').value;
+  if(!name||!date){alert('Name and date required.');return;}
+  ST.races.push({id:Date.now(),name,date,type:document.getElementById('rt').value,goal:document.getElementById('rg').value,targetTime:(document.getElementById('rtm')||{value:''}).value,priority:(document.getElementById('rp')||{value:'B'}).value,notes:document.getElementById('rnotes').value.trim()});
+  saveST();renderRaces();document.getElementById('rn').value='';document.getElementById('rnotes').value='';
+}
+function delRace(id){if(!confirm('Remove this event?'))return;ST.races=ST.races.filter(r=>r.id!==id);saveST();renderRaces();}
+function renderRaces(){
+  const sorted=[...ST.races].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  document.getElementById('race-list').innerHTML=sorted.length?sorted.map(r=>{const d=daysTo(r.date);return'<div class="race-item" style="margin-bottom:10px"><div><div class="race-name">'+r.name+'</div><div class="race-meta">'+fmtD(r.date)+' &middot; '+(d>0?d+' days away':'Past')+' &middot; '+(r.priority||'B')+' race</div>'+badge(r.type)+'<span style="font-size:11px;color:var(--text2);margin-left:8px">Goal: '+(r.goal==='finish'?'Finish':r.targetTime)+'</span>'+(r.notes?'<div style="font-size:11px;color:var(--text3);margin-top:5px">'+r.notes+'</div>':'')+'</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div class="countdown-big" style="font-size:24px">'+Math.max(0,d)+'</div><div class="countdown-label">days</div><button class="btn btn-danger btn-sm" onclick="delRace('+r.id+')">Remove</button></div></div>';}).join(''):'<div style="color:var(--text3);font-size:13px">No events yet.</div>';
+}
+
+function renderPlanSetup(){
+  const upcoming=ST.races.filter(r=>daysTo(r.date)>0).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const cbEl=document.getElementById('plan-race-checkboxes');
+  cbEl.innerHTML=upcoming.length?upcoming.map(r=>{const chk=(ST.planRaceIds||[]).includes(r.id);return'<label class="race-checkbox'+(chk?' selected':'')+'" id="rcb-'+r.id+'"><input type="checkbox" value="'+r.id+'"'+(chk?' checked':'')+' onchange="toggleRaceCheck('+r.id+')"><span class="race-check-name">'+r.name+'</span><span class="race-check-meta">'+fmtD(r.date)+'</span>'+badge(r.type)+'</label>';}).join(''):'<div style="color:var(--text3);font-size:13px">Add races first.</div>';
+  updateMultiRaceUI();
+}
+function toggleRaceCheck(id){
+  const ids=ST.planRaceIds||[];
+  const idx=ids.indexOf(id);
+  if(idx>-1)ids.splice(idx,1);else ids.push(id);
+  ST.planRaceIds=ids;saveST();
+  const el=document.getElementById('rcb-'+id);
+  if(el)el.classList.toggle('selected',ids.includes(id));
+  updateMultiRaceUI();
+}
+function updateMultiRaceUI(){
+  const ids=ST.planRaceIds||[];
+  const row=document.getElementById('multi-race-strategy-row');
+  if(row)row.style.display=ids.length>1?'grid':'none';
+  const primSel=document.getElementById('primary-race-sel');
+  if(primSel){
+    primSel.innerHTML='';
+    ids.forEach(id=>{const r=ST.races.find(x=>x.id===id);if(r)primSel.innerHTML+='<option value="'+id+'">'+r.name+'</option>';});
+  }
+  if(ids.length===1){
+    const r=ST.races.find(x=>x.id===ids[0]);
+    if(r){const w=Math.max(4,Math.min(52,Math.floor(daysTo(r.date)/7)));document.getElementById('pw').value=w;}
+  }
+}
+
+function genPlan(){
+  const ids=ST.planRaceIds||[];
+  if(!ids.length){alert('Select at least one race.');return;}
+  const weeks=parseInt(document.getElementById('pw').value)||18;
+  const rf=parseInt(document.getElementById('prf').value)||2;
+  const sf=parseInt(document.getElementById('psf').value)||2;
+  const bf=parseInt(document.getElementById('pbf').value)||3;
+  const sessions=parseInt(document.getElementById('pss').value)||6;
+  const knee=document.getElementById('pinj').value.toLowerCase().includes('knee');
+  const bw=parseInt(document.getElementById('p-bw').value)||75;
+  const strategy=ids.length>1?(document.getElementById('multi-strategy').value||'merged'):'merged';
+  ST.bw=bw;saveST();
+
+  if(ids.length===1||strategy==='merged'){
+    const races=ids.map(id=>ST.races.find(r=>r.id===id)).filter(Boolean);
+    const plan=buildPlan(weeks,rf,sf,bf,sessions,knee,races,strategy);
+    currentPlan=plan;ST.plan=plan;ST.planRaceIds=ids;saveST();
+    renderPlanOut(plan,races,strategy,bw);
+  } else if(strategy==='separate'){
+    const races=ids.map(id=>ST.races.find(r=>r.id===id)).filter(Boolean);
+    const plans=races.map(race=>{const w=Math.max(4,Math.min(52,Math.floor(daysTo(race.date)/7)));return{race,plan:buildPlan(w,rf,sf,bf,sessions,knee,[race],'merged')};});
+    currentPlan=plans[0].plan;ST.plan=plans[0].plan;saveST();
+    renderSeparatePlans(plans,bw);
+  } else {
+    const primId=parseInt(document.getElementById('primary-race-sel').value);
+    const primRace=ST.races.find(r=>r.id===primId);
+    const otherRaces=ids.map(id=>ST.races.find(r=>r.id===id)).filter(r=>r&&r.id!==primId);
+    const plan=buildPlan(weeks,rf,sf,bf,sessions,knee,[primRace],'merged',otherRaces);
+    currentPlan=plan;ST.plan=plan;saveST();
+    renderPlanOut(plan,[primRace],'primary',bw,otherRaces);
+  }
+}
+
+function buildPlan(weeks,rf,sf,bf,sessions,knee,races,strategy,secondaryRaces){
+  const rType=races[0]?races[0].type:'marathon';
+  const isUltra=IS_ULTRA(rType),isTri=IS_TRI(rType);
+  const isSwimEvent=IS_SWIM_EVENT(rType),isRideEvent=IS_RIDE_EVENT(rType);
+  const rBases=[0,35,60,100,150],sBases=[0,4000,8000,14000,20000],bBases=[0,80,160,270,380];
+  const rB=rBases[rf],sB=sBases[sf],bB=bBases[bf];
+  const phases=weeks<=8?['build','peak','taper']:weeks<=16?['base','build','peak','taper']:['base','base','build','build','peak','taper'];
+  const pWts={base:1.5,build:1.5,peak:1,taper:0.5};
+  const tot=phases.reduce((s,p)=>s+pWts[p],0);
+  let rem=weeks;const blocks=[];
+  phases.forEach((p,i)=>{const cnt=i===phases.length-1?rem:Math.max(1,Math.round(pWts[p]/tot*weeks));blocks.push({phase:p,count:Math.min(cnt,rem)});rem-=Math.min(cnt,rem);});
+  const plan=[];let wn=0;
+  const raceDate=races[0]?new Date(races[0].date):null;
+  const secDates=(secondaryRaces||[]).map(r=>new Date(r.date));
+  blocks.forEach(({phase,count})=>{
+    for(let i=0;i<count;i++){
+      wn++;
+      const rec=wn%4===0&&phase!=='taper';
+      const prog=i/Math.max(count-1,1);
+      const facs={base:0.55+prog*0.2,build:0.75+prog*0.2,peak:0.95+prog*0.05,taper:0.7-prog*0.4};
+      const f=rec?0.62:facs[phase];
+      const isRW=wn===weeks;
+      let sd=null;
+      if(raceDate){const d=new Date(raceDate);d.setDate(d.getDate()-(weeks-wn)*7-6);sd=d;}
+      const isSecRW=sd&&secDates.some(sd2=>{const diff=Math.abs(sd-sd2);return diff<7*864e5;});
+      const runMult=isSwimEvent?0.3:isRideEvent?0.4:isUltra?1.4:1;
+      const swimMult=isRideEvent?0.3:isSwimEvent?2:1;
+      const rideMult=isSwimEvent?0.3:isRideEvent?1.6:isTri?1:0.6;
+      plan.push({week:wn,phase,rec,isRW,isSecRW,sd,run_km:isRW?rnd(rB*0.2):rnd(rB*f*runMult),swim_m:isRW?Math.round(sB*0.3/50)*50:Math.round(sB*f*swimMult/50)*50,ride_km:isRW?rnd(bB*0.25):rnd(bB*f*rideMult),sessions,knee,isTri,isUltra,isSwimEvent,isRideEvent,rType});
+    }
+  });
+  return plan;
+}
+
+const PC={base:{bg:'rgba(2,132,199,0.1)',col:'#0369a1'},build:{bg:'rgba(234,88,12,0.1)',col:'#c2410c'},peak:{bg:'rgba(124,58,237,0.12)',col:'#6d28d9'},taper:{bg:'rgba(22,163,74,0.1)',col:'#15803d'}};
+
+function weekSched(w){
+  if(w.isRW)return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:'Easy 600m',key:'swim-easy'},{t:'ride',l:'30min spin',key:'ride-easy'},{t:'rest',l:'Rest',key:'rest'},{t:'run',l:'15min jog',key:'run-easy'},{t:'rest',l:'Travel/prep',key:'rest'},{t:'race',l:'RACE DAY',key:'race'}];
+  if(w.isSecRW)return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:'Easy 800m',key:'swim-easy'},{t:'ride',l:'45min easy',key:'ride-easy'},{t:'rest',l:'Rest',key:'rest'},{t:'run',l:'Easy 5km',key:'run-easy'},{t:'rest',l:'Prep',key:'rest'},{t:'race',l:'B RACE',key:'race'}];
+  if(w.phase==='taper'){
+    if(w.isSwimEvent)return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.5)+'m drills',key:'swim-drill'},{t:'run',l:rnd(w.run_km*.3)+'km easy',key:'run-easy'},{t:'swim',l:Math.round(w.swim_m*.4)+'m race pace',key:'swim-rp'},{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.3)+'m easy',key:'swim-easy'},{t:'rest',l:'Rest',key:'rest'}];
+    if(w.isRideEvent)return[{t:'rest',l:'Rest',key:'rest'},{t:'ride',l:Math.round(w.ride_km*.4)+'km easy',key:'ride-easy'},{t:'run',l:rnd(w.run_km*.3)+'km',key:'run-easy'},{t:'ride',l:Math.round(w.ride_km*.35)+'km w/surges',key:'ride-surge'},{t:'rest',l:'Rest',key:'rest'},{t:'ride',l:Math.round(w.ride_km*.25)+'km spin',key:'ride-easy'},{t:'rest',l:'Rest',key:'rest'}];
+    return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.4)+'m',key:'swim-easy'},{t:'run',l:rnd(w.run_km*.3)+'km easy',key:'run-easy'},{t:'ride',l:Math.round(w.ride_km*.3)+'km spin',key:'ride-easy'},{t:'rest',l:'Rest',key:'rest'},{t:w.isTri?'brick':'run',l:w.isTri?'Short brick':rnd(w.run_km*.25)+'km',key:w.isTri?'brick':'run-easy'},{t:'rest',l:'Rest',key:'rest'}];
+  }
+  if(w.isSwimEvent){
+    if(w.phase==='peak')return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.35)+'m tech',key:'swim-tech'},{t:'run',l:rnd(w.run_km*.3)+'km',key:'run-easy'},{t:'swim',l:Math.round(w.swim_m*.4)+'m race pace',key:'swim-rp'},{t:'ride',l:Math.round(w.ride_km*.3)+'km',key:'ride-easy'},{t:'swim',l:Math.round(w.swim_m*.35)+'m OW sim',key:'swim-ow'},{t:'rest',l:'Rest',key:'rest'}];
+    return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.35)+'m drill',key:'swim-drill'},{t:'run',l:rnd(w.run_km*.3)+'km',key:'run-easy'},{t:'swim',l:Math.round(w.swim_m*.4)+'m',key:'swim-base'},{t:'ride',l:Math.round(w.ride_km*.3)+'km',key:'ride-easy'},{t:'swim',l:Math.round(w.swim_m*.35)+'m long',key:'swim-long'},{t:'rest',l:'Rest',key:'rest'}];
+  }
+  if(w.isRideEvent){
+    if(w.phase==='peak')return[{t:'rest',l:'Rest',key:'rest'},{t:'ride',l:Math.round(w.ride_km*.3)+'km intervals',key:'ride-int'},{t:'run',l:rnd(w.run_km*.3)+'km',key:'run-easy'},{t:'swim',l:Math.round(w.swim_m*.3)+'m',key:'swim-easy'},{t:'ride',l:Math.round(w.ride_km*.35)+'km tempo',key:'ride-tempo'},{t:'ride',l:Math.round(w.ride_km*.45)+'km long',key:'ride-long'},{t:'rest',l:'Rest',key:'rest'}];
+    return[{t:'rest',l:'Rest',key:'rest'},{t:'ride',l:Math.round(w.ride_km*.3)+'km',key:'ride-base'},{t:'run',l:rnd(w.run_km*.3)+'km',key:'run-easy'},{t:'swim',l:Math.round(w.swim_m*.3)+'m',key:'swim-easy'},{t:'ride',l:Math.round(w.ride_km*.35)+'km endurance',key:'ride-end'},{t:'ride',l:Math.round(w.ride_km*.45)+'km long',key:'ride-long'},{t:'rest',l:'Rest',key:'rest'}];
+  }
+  if(w.isUltra){
+    if(w.phase==='peak')return[{t:'rest',l:'Rest',key:'rest'},{t:'run',l:rnd(w.run_km*.2)+'km easy',key:'run-easy'},{t:'ride',l:Math.round(w.ride_km*.3)+'km',key:'ride-easy'},{t:'run',l:rnd(w.run_km*.25)+'km hills',key:'run-hills'},{t:'swim',l:Math.round(w.swim_m*.4)+'m',key:'swim-easy'},{t:'run',l:rnd(w.run_km*.4)+'km long',key:'run-long'},{t:'rest',l:'Rest',key:'rest'}];
+    return[{t:'rest',l:'Rest',key:'rest'},{t:'run',l:rnd(w.run_km*.2)+'km easy',key:'run-easy'},{t:'ride',l:Math.round(w.ride_km*.3)+'km',key:'ride-easy'},{t:'run',l:rnd(w.run_km*.25)+'km trail',key:'run-trail'},{t:'swim',l:Math.round(w.swim_m*.4)+'m',key:'swim-easy'},{t:'run',l:rnd(w.run_km*.35)+'km long',key:'run-long'},{t:'rest',l:'Rest',key:'rest'}];
+  }
+  if(w.phase==='peak')return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.4)+'m tech',key:'swim-tech'},{t:'run',l:rnd(w.run_km*.25)+'km tempo',key:'run-tempo'},{t:'ride',l:Math.round(w.ride_km*.35)+'km int.',key:'ride-int'},{t:'swim',l:Math.round(w.swim_m*.3)+'m',key:'swim-base'},{t:'brick',l:Math.round(w.ride_km*.4)+'km+run',key:'brick'},{t:'run',l:rnd(w.run_km*.35)+'km long',key:'run-long'}];
+  if(w.phase==='build')return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.4)+'m',key:'swim-base'},{t:'run',l:rnd(w.run_km*.25)+'km',key:'run-easy'},{t:'ride',l:Math.round(w.ride_km*.35)+'km',key:'ride-base'},{t:'swim',l:Math.round(w.swim_m*.3)+'m',key:'swim-easy'},{t:'brick',l:Math.round(w.ride_km*.4)+'km+run',key:'brick'},{t:'run',l:rnd(w.run_km*.3)+'km long',key:'run-long'}];
+  return[{t:'rest',l:'Rest',key:'rest'},{t:'swim',l:Math.round(w.swim_m*.45)+'m',key:'swim-base'},{t:'run',l:rnd(w.run_km*.3)+'km easy',key:'run-easy'},{t:'ride',l:Math.round(w.ride_km*.4)+'km',key:'ride-base'},{t:'rest',l:'Rest',key:'rest'},{t:'ride',l:Math.round(w.ride_km*.45)+'km long',key:'ride-long'},{t:'run',l:rnd(w.run_km*.3)+'km long',key:'run-long'}];
+}
+
+function sessionDetail(key,label,w,bw){
+  bw=bw||75;
+  const details={
+    'rest':{wu:'',main:'Complete rest day. Prioritise sleep (8+ hrs), hydration (2-3L water) and light stretching or foam rolling.',cd:'',nutr:[{t:'All day',d:'Normal balanced meals. Avoid processed foods. Extra protein if previous day was high load.'}]},
+    'swim-easy':{wu:'200m easy freestyle, focus on long stroke and bilateral breathing.',main:'Main set: '+label+' at easy effort. Zone 1-2 (below 75% max HR). Focus on catch and pull mechanics. No racing the clock.',cd:'100m easy backstroke or kick, then stretching.',nutr:[{t:'60-90 min before',d:'Small snack: banana or 2 rice cakes. 500ml water.'},{t:'During',d:'Water only if under 45 min. Sports drink if over 45 min.'},{t:'Within 30 min after',d:Math.round(bw*0.3)+'g protein + carbs: chocolate milk or protein shake + fruit.'}]},
+    'swim-tech':{wu:'300m easy, then 4x50m drill: catch-up, fingertip drag, fist drill.',main:'Main set: 6x100m with 20 sec rest. Focus: high elbow catch, rotation, breathing pattern. HR Zone 2-3.',cd:'200m easy, alternate strokes.',nutr:[{t:'90 min before',d:'Oats with banana and honey, 600ml water.'},{t:'During',d:'Water on pool deck, sip every 20-25 min.'},{t:'After',d:Math.round(bw*0.3)+'g protein. Eggs on toast or Greek yogurt + granola.'}]},
+    'swim-rp':{wu:'400m easy, 4x50m build to race pace.',main:'Main set: '+label+' at goal race pace. Zone 3-4. Simulate race conditions — no breaks, sighting every 10 strokes.',cd:'200m easy, focus on breathing.',nutr:[{t:'2 hrs before',d:'Oats or toast with peanut butter. 750ml water.'},{t:'During',d:'Electrolytes if over 60 min effort.'},{t:'After',d:Math.round(bw*0.3)+'g protein + substantial carbs within 30 min.'}]},
+    'swim-base':{wu:'200m easy, then 4x25m kick.',main:'Main set: '+label+'. Zone 2. Negative split — second half faster than first. Count strokes per length and try to reduce.',cd:'100m easy, full body stretch.',nutr:[{t:'60 min before',d:'Light snack or nothing if morning swim. 500ml water.'},{t:'After',d:'Balanced meal with protein, carbs and vegetables.'}]},
+    'swim-ow':{wu:'300m pool warm-up, then enter open water.',main:'Open water simulation: '+label+'. Practice sighting every 8-10 strokes, drafting technique, start sprint. Zone 2-3.',cd:'Easy 200m, then stretching.',nutr:[{t:'2 hrs before',d:'Full meal: rice or pasta, lean protein, 750ml fluid.'},{t:'During',d:'Electrolyte drink on beach between sets.'},{t:'After',d:Math.round(bw*0.35)+'g protein + carbs within 45 min.'}]},
+    'swim-long':{wu:'300m easy, mixed strokes.',main:'Long continuous swim: '+label+'. Zone 2 throughout. If you feel strong in final third, add 4x50m at tempo. Focus on form when tired.',cd:'200m backstroke, stretching.',nutr:[{t:'90 min before',d:'Full breakfast: oats, eggs, toast. 750ml water.'},{t:'During',d:'Sip sports drink every 20 min if over 60 min.'},{t:'After',d:'Full recovery meal within 30 min. '+Math.round(bw*0.3)+'g protein + '+Math.round(bw*1.2)+'g carbs.'}]},
+    'swim-drill':{wu:'200m easy.',main:'Drill set: 10x100m with 30 sec rest. Alternate: 50m drill + 50m swim. Drills: catch-up, side kick, scull. Zone 1-2. This is technique work, not fitness.',cd:'100m easy.',nutr:[{t:'Before',d:'Light snack or normal breakfast. Hydrate well.'},{t:'After',d:'Normal meal. This session is low caloric demand.'}]},
+    'run-easy':{wu:'5-10 min walk, then 10 min very easy jog. Dynamic stretching: leg swings, hip circles.',main:'Main run: '+label+'. Zone 1-2 (conversational pace, 65-75% max HR). Right knee: no pushing through any discomfort. If knee twinges, stop and walk 2 min before resuming.',cd:'5 min walk, then calf stretches, quad stretch, IT band stretch. 5 min foam roll quads and calves.',nutr:[{t:'60-90 min before',d:'Banana or 2 dates + 500ml water. Avoid heavy food.'},{t:'During (over 60 min)',d:'20-30g carbs every 30-45 min. Gel or dates. 500ml fluid per hour.'},{t:'Within 30 min after',d:Math.round(bw*0.3)+'g protein + carbs. Chocolate milk works well.'}]},
+    'run-tempo':{wu:'10-15 min easy jog, then 4x100m strides.',main:'Tempo: '+label+'. First km easy, then build to comfortably hard (Zone 3, 80-85% max HR). You should be able to say a few words but not hold a conversation. Right knee: back off pace if any sharp discomfort.',cd:'10 min easy jog, then full lower body stretch.',nutr:[{t:'2 hrs before',d:'Full meal: toast, eggs, banana. 750ml fluid.'},{t:'During',d:'Gel or 20g carbs at 45 min if over 60 min total.'},{t:'After',d:Math.round(bw*0.3)+'g protein + '+Math.round(bw*1.2)+'g carbs within 30 min.'}]},
+    'run-hills':{wu:'15 min easy, then 4 hill bounding reps.',main:'Hill session: '+label+'. Run hills at 85-90% effort (Zone 4). Walk or jog down for recovery. Right knee: reduce load if downhill causes any sharp pain — substitute with flat reps.',cd:'10 min flat easy jog, lower body stretching.',nutr:[{t:'2 hrs before',d:'Good carb-based meal. Rice or pasta + protein.'},{t:'During',d:'Gel or 20g carbs at 30-35 min mark.'},{t:'After',d:Math.round(bw*0.35)+'g protein immediately. Full meal within 2 hrs.'}]},
+    'run-trail':{wu:'10 min walk, then easy trail jog for 10 min.',main:'Trail run: '+label+'. Zone 2, technical focus. Shorter stride on uneven ground. Walk technical sections or steep downs — no ego. Right knee: trail is easier on joints than concrete, but watch downhill.',cd:'5-10 min walk, mobility work.',nutr:[{t:'90 min before',d:'Carb-rich meal: oats, banana, honey. 750ml fluid.'},{t:'During',d:'Gel every 40-45 min. 500-750ml fluid per hour.'},{t:'After',d:'Full recovery meal. Electrolytes.'}]},
+    'run-long':{wu:'10-15 min walk/easy jog. Full dynamic warm-up.',main:'Long run: '+label+'. Zone 1-2 for first two thirds, Zone 2-3 for final third if feeling good. Right knee: if any discomfort past 10km, reduce pace — do not push through. This is the most important session of the week.',cd:'10 min walk, thorough stretching, 10 min foam roll.',nutr:[{t:'2+ hrs before',d:'Full breakfast: 2 cups oats, banana, eggs, coffee if desired. 750ml water.'},{t:'30 min before',d:'Optional: 150ml sports drink.'},{t:'Every 40-45 min during',d:'Gel + 300ml water or sports drink. Start fuelling at 30 min even if not hungry.'},{t:'After',d:Math.round(bw*0.35)+'g protein + '+Math.round(bw*1.5)+'g carbs within 30 min. Then full meal 90 min later.'}]},
+    'ride-easy':{wu:'5 min spin at low resistance.',main:'Easy ride: '+label+'. Zone 1-2 (100-130W estimated, cadence 85-95 rpm). This should feel like recovery. Perfect for commute days — just extend your Surry Hills to Barangaroo route.',cd:'5 min spin, slow descent. Leg swings.',nutr:[{t:'Before',d:'Normal meal or nothing if under 60 min. 500ml water.'},{t:'During (over 60 min)',d:'250ml sports drink per 30 min or a banana at 45 min.'},{t:'After',d:'Normal balanced meal.'}]},
+    'ride-base':{wu:'10 min easy spin, build cadence to 90 rpm.',main:'Base ride: '+label+'. Zone 2 (130-165W estimated, 85-95 rpm). Steady state, breathing easy. Great for Wahoo Kickr — use an endurance workout at 60-65% FTP.',cd:'5 min easy spin, then leg stretches.',nutr:[{t:'90 min before',d:'Oats, banana, 2 eggs. 600ml water.'},{t:'Every 45 min during',d:'20-25g carbs (gel, banana or rice cake). 500ml fluid per hr.'},{t:'After',d:Math.round(bw*0.3)+'g protein + carbs within 30 min.'}]},
+    'ride-end':{wu:'10 min easy, then 5 min build to Zone 2.',main:'Endurance ride: '+label+'. Sustained Zone 2 (130-175W). On Kickr: ERG mode at 63% FTP. Aim to hold power in final 30 min when tired. Cadence 85-95 rpm.',cd:'10 min easy spin.',nutr:[{t:'2 hrs before',d:'Full carb-rich meal. Rice, pasta or oats + protein.'},{t:'Every 30-40 min during',d:'25-30g carbs. Bottle swap at halfway if indoors.'},{t:'After',d:Math.round(bw*0.3)+'g protein + '+Math.round(bw*1.2)+'g carbs.'}]},
+    'ride-tempo':{wu:'15 min easy build, 3x1 min fast spins.',main:'Tempo ride: '+label+'. Zone 3-4 (175-230W estimated). Sustained hard effort — uncomfortable but manageable. On Wahoo: use Sweet Spot workout. 88-93% FTP.',cd:'10 min easy spin, stretch.',nutr:[{t:'2 hrs before',d:'Full meal. 750ml fluid.'},{t:'Every 30 min during',d:'Gel or 25g carbs + electrolytes.'},{t:'After',d:Math.round(bw*0.35)+'g protein immediately, full meal within 90 min.'}]},
+    'ride-int':{wu:'15 min build, then 6x30 sec full gas with 2 min easy.',main:'Intervals: '+label+'. 4-6x5 min at Zone 4-5 (230-280W estimated) with 3 min easy recovery. On Wahoo: VO2 max interval workout. This is the hardest ride session of the week.',cd:'15 min easy spin, full stretch.',nutr:[{t:'2 hrs before',d:'Carb-heavy meal. 750ml fluid. Avoid fibre-heavy foods.'},{t:'Every 30 min during',d:'Gel + electrolytes. 600ml fluid per hr.'},{t:'After',d:'Immediate: '+Math.round(bw*0.35)+'g protein + '+Math.round(bw*1.5)+'g carbs. Critical window.'}]},
+    'ride-long':{wu:'15 min easy spin.',main:'Long ride: '+label+'. Zone 2 for first half, build to Zone 2-3 for second half. On Wahoo: free ride or Zwift at endurance pace. This builds your biggest race fitness gains.',cd:'10 min easy, full stretch.',nutr:[{t:'2+ hrs before',d:'Full carb breakfast. Oats, eggs, banana, 750ml fluid.'},{t:'Every 30-40 min during',d:'25-30g carbs + 500ml fluid. Mix gels with real food (banana, rice cake).'},{t:'Final 30 min',d:'If indoor on Wahoo, keep fuelling — heat increases fluid needs.'},{t:'After',d:Math.round(bw*0.35)+'g protein + '+Math.round(bw*1.5)+'g carbs within 30 min. Full meal within 2 hrs.'}]},
+    'ride-surge':{wu:'10 min easy.',main:'Surge ride: '+label+'. Mostly Zone 2, with 6x30 sec race-pace surges every 10 min. Simulates course undulations. Final 15 min at race effort.',cd:'Easy spin 10 min.',nutr:[{t:'Before',d:'Normal meal, well hydrated.'},{t:'During',d:'Gel at 45 min mark. Fluid every 15 min.'},{t:'After',d:'Recovery meal within 30 min.'}]},
+    'brick':{wu:'15 min easy bike spin.',main:'Brick session: '+label+'. Bike at Zone 2-3, then immediately transition to run. Run first 5 min easy even if legs feel like lead — this is normal. Zone 2 on the run.',cd:'5 min walk, lower body stretch.',nutr:[{t:'2 hrs before',d:'Full carb meal. 750ml fluid.'},{t:'During bike',d:'Gel at 30 min. Electrolyte drink throughout.'},{t:'During run',d:'Sip water if over 20 min run.'},{t:'After',d:Math.round(bw*0.35)+'g protein + carbs immediately.'}]},
+    'race':{wu:'Race warm-up per distance. 10-15 min easy jog for run, 10 min easy swim for tri.',main:'RACE DAY. Execute your pacing plan. Start conservatively. Nutrition plan: take on carbs every 30-45 min from early in the race. Do not try anything new today.',cd:'Easy walk, light stretching. No ice bath day-of.',nutr:[{t:'3 hrs before',d:'Full breakfast: oats, banana, eggs, coffee if regular drinker. 750ml fluid.'},{t:'30-60 min before',d:'Sports drink 300-400ml. Optional gel.'},{t:'During',d:'Race nutrition plan: 60-90g carbs per hour for events over 90 min. Electrolytes.'},{t:'After',d:'Celebrate! Then within 30 min: '+Math.round(bw*0.4)+'g protein + carbs. Rehydrate with electrolytes.'}]},
+  };
+  return details[key]||details['run-easy'];
+}
+
+function showSession(key,label,w,bw,day,wkNum){
+  const d=sessionDetail(key,label,w,bw);
+  document.getElementById('modal-title').textContent=label;
+  document.getElementById('modal-sub').textContent='Week '+wkNum+' · '+['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][day]+' · '+w.phase.charAt(0).toUpperCase()+w.phase.slice(1)+' phase';
+  let html='';
+  if(d.wu){html+='<div class="session-block"><div class="session-block-title">Warm-up</div><div class="session-detail">'+d.wu+'</div></div>';}
+  if(d.main){html+='<div class="session-block"><div class="session-block-title">Main session</div><div class="session-detail">'+d.main+'</div></div>';}
+  if(d.cd){html+='<div class="session-block"><div class="session-block-title">Cool-down</div><div class="session-detail">'+d.cd+'</div></div>';}
+  if(d.nutr&&d.nutr.length){
+    html+='<div class="session-block"><div class="session-block-title">Nutrition</div><div class="session-detail">';
+    d.nutr.forEach(n=>{html+='<div class="nutr-row"><div class="nutr-time">'+n.t+'</div><div class="nutr-detail">'+n.d+'</div></div>';});
+    html+='</div></div>';
+  }
+  document.getElementById('modal-body').innerHTML=html;
+  document.getElementById('sessionModal').classList.add('open');
+}
+function closeModal(e){if(e.target===document.getElementById('sessionModal'))closeModalDirect();}
+function closeModalDirect(){document.getElementById('sessionModal').classList.remove('open');}
+
+function renderPlanOut(plan,races,strategy,bw,secondaryRaces){
+  const race=races[0];
+  let h='';
+  if(races.length>1||strategy==='merged')h+='<div class="alert alert-info">Merged plan for <strong>'+races.map(r=>r.name).join(' + ')+'</strong> — '+plan.length+' weeks. Click any session for full detail + nutrition.</div>';
+  else if(strategy==='primary')h+='<div class="alert alert-info">Primary plan: <strong>'+race.name+'</strong>. Secondary races as training: <strong>'+(secondaryRaces||[]).map(r=>r.name).join(', ')+'</strong>. Click any session for full detail.</div>';
+  else h+=race?'<div class="alert alert-info">Plan: <strong>'+race.name+'</strong> — '+plan.length+' weeks to '+fmtD(race.date)+'. Click any session for full detail + nutrition.</div>':'';
+  h+='<div class="card"><div class="card-title">All '+plan.length+' weeks overview</div><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Wk</th><th>Start</th><th>Phase</th><th style="color:#16a34a">Run</th><th style="color:#0284c7">Swim</th><th style="color:#ea580c">Ride</th><th>Note</th></tr></thead><tbody>';
+  plan.forEach(w=>{
+    const p=w.isRW?'ph-race':w.isSecRW?'ph-peak':w.rec?'ph-recovery':'ph-'+w.phase;
+    const label=w.isRW?'race week':w.isSecRW?'B race wk':w.rec?'recovery':w.phase;
+    const ds=w.sd?w.sd.toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'--';
+    h+='<tr><td style="font-weight:600">'+w.week+'</td><td style="color:var(--text3);font-size:11px">'+ds+'</td><td><span class="phase-tag '+p+'">'+label+'</span></td><td>'+w.run_km+'km</td><td>'+w.swim_m+'m</td><td>'+w.ride_km+'km</td><td style="color:var(--text3);font-size:11px">'+(w.rec?'Recover':w.isRW?'Race!':w.isSecRW?'B race!':w.knee&&w.phase==='build'?'Easy run':'')+'</td></tr>';
+  });
+  h+='</tbody></table></div></div>';
+  h+='<div class="card"><div class="card-title">Day-by-day — weeks 1-6 (click any session for full detail)</div>';
+  h+='<div class="week-sched" style="margin-bottom:8px"><div></div>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="day-hdr">'+d+'</div>').join('')+'</div>';
+  plan.slice(0,6).forEach(w=>{
+    const sched=weekSched(w);
+    const dl=w.sd?w.sd.toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'';
+    h+='<div class="week-sched"><div class="wk-lbl">Wk '+w.week+'<br><span style="font-size:9px;color:var(--text3);font-weight:400">'+dl+'</span></div>';
+    sched.forEach((s,i)=>{h+='<div class="day-cell dc-'+s.t+'" onclick="showSession(\''+s.key+'\',\''+s.l+'\',planRef['+( w.week-1)+'],'+bw+','+i+','+w.week+')">'+s.l+'</div>';});
+    h+='</div>';
+  });
+  if(plan.length>6)h+='<div style="font-size:12px;color:var(--text3);margin-top:10px">Weeks 1-6 shown. Full '+plan.length+'-week table above.</div>';
+  h+='</div>';
+  document.getElementById('plan-out').innerHTML=h;
+  window.planRef=plan;
+}
+function renderSeparatePlans(plans,bw){
+  let h='<div class="alert alert-info">Separate plans generated for '+plans.length+' races. Each plan is independently periodised.</div>';
+  plans.forEach(({race,plan})=>{
+    h+='<div style="margin-bottom:2rem"><div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px;color:var(--text);margin-bottom:1rem">'+race.name+' — '+plan.length+' weeks</div>';
+    h+='<div class="card"><div class="card-title">Overview</div><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Wk</th><th>Start</th><th>Phase</th><th style="color:#16a34a">Run</th><th style="color:#0284c7">Swim</th><th style="color:#ea580c">Ride</th></tr></thead><tbody>';
+    plan.forEach(w=>{const p=w.isRW?'ph-race':w.rec?'ph-recovery':'ph-'+w.phase;const label=w.isRW?'race week':w.rec?'recovery':w.phase;const ds=w.sd?w.sd.toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'--';h+='<tr><td style="font-weight:600">'+w.week+'</td><td style="color:var(--text3);font-size:11px">'+ds+'</td><td><span class="phase-tag '+p+'">'+label+'</span></td><td>'+w.run_km+'km</td><td>'+w.swim_m+'m</td><td>'+w.ride_km+'km</td></tr>';});
+    h+='</tbody></table></div></div></div>';
+  });
+  document.getElementById('plan-out').innerHTML=h;
+}
+
+function exportPDF(){
+  if(!currentPlan){alert('Generate a plan first.');return;}
+  const race=ST.races.find(r=>(ST.planRaceIds||[]).includes(r.id));
+  const w=window.open('','_blank');
+  const rows=currentPlan.map(p=>'<tr><td>'+p.week+'</td><td>'+(p.sd?p.sd.toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'--')+'</td><td>'+(p.isRW?'Race week':p.rec?'Recovery':p.phase)+'</td><td>'+p.run_km+'km</td><td>'+p.swim_m+'m</td><td>'+p.ride_km+'km</td></tr>').join('');
+  w.document.write('<!DOCTYPE html><html><head><title>Training Plan</title><style>body{font-family:Helvetica Neue,Arial,sans-serif;padding:2.5rem;color:#111;font-size:13px}h1{font-size:22px;font-weight:700;margin-bottom:4px}p{color:#666;margin-bottom:2rem}table{width:100%;border-collapse:collapse}th{background:#111;color:#fff;padding:8px 12px;text-align:left;font-size:11px;text-transform:uppercase}td{padding:7px 12px;border-bottom:1px solid #eee}tr:nth-child(even) td{background:#f9f9f9}@media print{button{display:none}}</style></head><body><h1>Training plan'+(race?' -- '+race.name:'')+'</h1><p>'+(race?'Race: '+fmtD(race.date)+' -- Goal: '+(race.goal==='finish'?'Finish':race.targetTime):'')+' -- Generated '+new Date().toLocaleDateString('en-AU')+'</p><table><thead><tr><th>Week</th><th>Starts</th><th>Phase</th><th>Run</th><th>Swim</th><th>Ride</th></tr></thead><tbody>'+rows+'</tbody></table><br><button onclick="window.print()" style="padding:8px 20px;background:#111;color:#fff;border:none;border-radius:6px;cursor:pointer">Print / Save as PDF</button></body></html>');
+  w.document.close();
+}
+
+function renderProgress(){
+  const plan=ST.plan,logs=ST.logs||[];
+  if(!plan||!plan.length){document.getElementById('progress-content').innerHTML='<div class="alert alert-info">Generate a training plan first, then log your weekly training to track progress.</div>';return;}
+  const race=ST.races.find(r=>(ST.planRaceIds||[]).includes(r.id));
+  const logged=logs.filter(l=>l.run_km!==undefined);
+  const tLR=logged.reduce((a,l)=>a+l.run_km,0),tLS=logged.reduce((a,l)=>a+l.swim_m,0),tLB=logged.reduce((a,l)=>a+l.ride_km,0),n=logged.length;
+  const tPR=plan.slice(0,n).reduce((a,w)=>a+w.run_km,0),tPS=plan.slice(0,n).reduce((a,w)=>a+w.swim_m,0),tPB=plan.slice(0,n).reduce((a,w)=>a+w.ride_km,0);
+  const rP=pct(tLR,tPR),sP=pct(tLS,tPS),bP=pct(tLB,tPB),ov=Math.round((rP+sP+bP)/3);
+  let h='<div class="metrics" style="grid-template-columns:repeat(4,1fr)"><div class="metric-card"><div class="metric-label">Weeks logged</div><div class="metric-value">'+n+'/'+plan.length+'</div><div class="metric-sub">'+(plan.length-n)+' remaining</div></div><div class="metric-card run"><div class="metric-label">Run compliance</div><div class="metric-value">'+rP+'%</div><div class="metric-sub">'+rnd(tLR)+' / '+rnd(tPR)+' km</div></div><div class="metric-card swim"><div class="metric-label">Swim compliance</div><div class="metric-value">'+sP+'%</div><div class="metric-sub">'+Math.round(tLS)+' / '+Math.round(tPS)+' m</div></div><div class="metric-card ride"><div class="metric-label">Ride compliance</div><div class="metric-value">'+bP+'%</div><div class="metric-sub">'+rnd(tLB)+' / '+rnd(tPB)+' km</div></div></div>';
+  h+='<div class="alert '+(ov>=90?'alert-ok':'alert-warn')+'"><strong>'+(ov>=90?'On track':'Behind plan')+'</strong> -- Overall compliance '+ov+'% across '+n+' logged weeks.'+(race?' <strong>'+Math.max(0,daysTo(race.date))+'</strong> days to '+race.name+'.':'')+'</div>';
+  h+='<div class="card"><div class="card-title">Discipline compliance</div>';
+  [{l:'Run',p:rP,c:'#16a34a'},{l:'Swim',p:sP,c:'#0284c7'},{l:'Ride',p:bP,c:'#ea580c'}].forEach(d=>{h+='<div class="prog-row"><div style="font-size:12px;color:var(--text2)">'+d.l+'</div><div class="prog-track"><div class="prog-bar" style="width:'+Math.min(100,d.p)+'%;background:'+d.c+'"></div></div><div style="font-size:13px;font-weight:600;text-align:right">'+d.p+'%</div><span class="status-pill '+statusClass(d.p)+'">'+statusText(d.p)+'</span></div>';});
+  h+='</div>';
+  if(n>0){h+='<div class="card"><div class="card-title">Week by week</div><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Week</th><th style="color:#16a34a">Run</th><th style="color:#16a34a;opacity:.6">Target</th><th style="color:#0284c7">Swim</th><th style="color:#0284c7;opacity:.6">Target</th><th style="color:#ea580c">Ride</th><th style="color:#ea580c;opacity:.6">Target</th><th>Status</th></tr></thead><tbody>';
+  logged.forEach((l,i)=>{const pw=plan[i];if(!pw)return;const rp2=pct(l.run_km,pw.run_km),sp2=pct(l.swim_m,pw.swim_m),bp2=pct(l.ride_km,pw.ride_km),ov2=Math.round((rp2+sp2+bp2)/3);h+='<tr><td style="color:var(--text3);font-size:11px">'+l.week+'</td><td>'+rnd(l.run_km)+'km</td><td style="color:var(--text3)">'+pw.run_km+'km</td><td>'+Math.round(l.swim_m)+'m</td><td style="color:var(--text3)">'+pw.swim_m+'m</td><td>'+rnd(l.ride_km)+'km</td><td style="color:var(--text3)">'+pw.ride_km+'km</td><td><span class="status-pill '+statusClass(ov2)+'">'+statusText(ov2)+'</span></td></tr>';});
+  h+='</tbody></table></div></div>';}
+  document.getElementById('progress-content').innerHTML=h;
+}
+
+function renderLog(){
+  const today=new Date(),mon=new Date(today);mon.setDate(today.getDate()-today.getDay()+1);
+  document.getElementById('lw').value=mon.toISOString().split('T')[0];
+  const logs=ST.logs||[],el=document.getElementById('log-history');
+  el.innerHTML=logs.length?'<table class="log-table"><thead><tr><th>Week</th><th>Run</th><th>Swim</th><th>Ride</th><th>Feel</th><th>Notes</th></tr></thead><tbody>'+[...logs].reverse().slice(0,12).map(l=>'<tr><td style="font-size:11px;color:var(--text3)">'+l.week+'</td><td style="color:#16a34a">'+rnd(l.run_km)+'km</td><td style="color:#0284c7">'+Math.round(l.swim_m)+'m</td><td style="color:#ea580c">'+rnd(l.ride_km)+'km</td><td style="color:var(--text3);font-size:11px">'+l.rpe+'</td><td style="color:var(--text3);font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(l.notes||'--')+'</td></tr>').join('')+'</tbody></table>':'<div style="color:var(--text3);font-size:13px">Nothing logged yet.</div>';
+}
+function logWeek(){
+  const week=document.getElementById('lw').value;
+  if(!week){alert('Please select a week.');return;}
+  const entry={week,rpe:document.getElementById('lrpe').value,run_km:parseFloat(document.getElementById('lr').value)||0,run_sessions:parseInt(document.getElementById('lrs').value)||0,run_long:parseFloat(document.getElementById('lrl').value)||0,swim_m:parseFloat(document.getElementById('ls').value)||0,swim_sessions:parseInt(document.getElementById('lss').value)||0,swim_long:parseFloat(document.getElementById('lsl').value)||0,ride_km:parseFloat(document.getElementById('lb').value)||0,ride_sessions:parseInt(document.getElementById('lbs').value)||0,ride_long:parseFloat(document.getElementById('lbl').value)||0,notes:document.getElementById('lnotes').value,logged:new Date().toISOString()};
+  ST.logs=ST.logs.filter(l=>l.week!==week);ST.logs.push(entry);ST.logs.sort((a,b)=>new Date(a.week)-new Date(b.week));saveST();
+  ['lr','lrs','lrl','ls','lss','lsl','lb','lbs','lbl'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('lnotes').value='';renderLog();
+  alert('Week of '+week+' saved!');
+}
+function handleCSV(e){
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=function(ev){const lines=ev.target.result.split('\n');document.getElementById('csv-fb').innerHTML='<div class="alert alert-ok">'+(Math.max(0,lines.length-2))+' activities loaded from CSV.</div>';};
+  r.readAsText(file);
+}
+function exportData(){const blob=new Blob([JSON.stringify(ST,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tricoach-data.json';a.click();}
+function clearData(){if(!confirm('Clear all data? Cannot be undone.'))return;ST=defST();saveST();alert('Cleared.');nav('dashboard',document.querySelector('.nav-item'));}
+
+renderDashboard();
+</script>
+</body>
+</html>
